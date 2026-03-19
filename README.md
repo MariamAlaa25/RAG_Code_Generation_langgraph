@@ -2,11 +2,14 @@
 
 A Retrieval-Augmented Generation (RAG) system that generates Python code and explains programming concepts and codes. Built with LangGraph, FastAPI, and ChromaDB — powered by the HumanEval dataset.
 
-**Note:** This is an updated version of the original [RAG Code Generation](https://github.com/yourusername/RAG_Code_Generation) project.
+Note: This is an updated version of the original [RAG Code Generation](https://github.com/yourusername/RAG_Code_Generation) project.
 
-Key changes: routing is now handled by LangGraph instead of basic LangChain router chains, the system is wrapped in a FastAPI application, and the project is containerized with Docker.
 ---
-
+key changes:
+- Routing is now handled by LangGraph instead of basic LangChain router chains.
+- The system is wrapped in a FastAPI application
+- The project is containerized with Docker.
+---
 ## Project Structure
 
 ```
