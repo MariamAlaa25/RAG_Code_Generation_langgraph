@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Code Assistant</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0e0e10;
+      --surface:   #18181c;
+      --border:    #2a2a30;
+      --muted:     #52525e;
+      --text:      #e4e4e8;
+      --subtext:   #9090a0;
+      --accent:    #7c6aff;
+      --accent-dim:#2e2850;
+      --green:     #3ddc84;
+      --green-dim: #1a3328;
+      --red:       #ff5f5f;
+      --red-dim:   #2e1a1a;
+      --mono:      'IBM Plex Mono', monospace;
+      --sans:      'IBM Plex Sans', sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+    }
+
+    /* ── Layout ── */
+    .layout {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      grid-template-rows: 100vh;
+      height: 100vh;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 24px 16px;
+      gap: 32px;
+      overflow: hidden;
+    }
+
+    .logo {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      letter-spacing: 0.02em;
+      line-height: 1.4;
+    }
+
+    .logo span {
+      display: block;
+      color: var(--accent);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .sidebar-section { display: flex; flex-direction: column; gap: 6px; }
+
+    .sidebar-label {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-family: var(--mono);
+    }
+
+    .sidebar-item {
+      font-size: 12px;
+      color: var(--subtext);
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s, color 0.15s;
+      font-family: var(--mono);
+    }
+
+    .sidebar-item:hover { background: var(--surface); color: var(--text); }
+    .sidebar-item.active { background: var(--accent-dim); color: var(--accent); }
+
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+    .dot.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+    .api-status {
+      margin-top: auto;
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    /* ── Main ── */
+    .main {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .header {
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .header-title {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--subtext);
+    }
+
+    .header-title strong { color: var(--text); font-weight: 500; }
+
+
+
+    /* ── Messages ── */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .msg { display: flex; flex-direction: column; gap: 6px; max-width: 80%; }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.assistant { align-self: flex-start; align-items: flex-start; }
+
+    .msg-meta {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 10px;
+      line-height: 1.65;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg.user .bubble {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: #ccc6ff;
+    }
+
+    .bubble.code {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: #111114;
+      border-color: var(--border);
+      color: #b8ffc8;
+      line-height: 1.7;
+    }
+
+    /* ── Teach box ── */
+    .teach-box {
+      margin: 0 24px 12px;
+      border: 1px solid var(--red);
+      border-radius: 10px;
+      background: var(--red-dim);
+      padding: 14px 16px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .teach-box p {
+      font-size: 12px;
+      color: var(--red);
+      font-family: var(--mono);
+    }
+
+    .teach-box textarea {
+      width: 100%;
+      height: 100px;
+      font-family: var(--mono);
+      font-size: 12px;
+      background: #0e0e10;
+      color: var(--green);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      resize: none;
+      outline: none;
+      line-height: 1.6;
+    }
+
+    .teach-box textarea:focus { border-color: var(--muted); }
+
+    .teach-actions { display: flex; gap: 8px; }
+
+    /* ── Input area ── */
+    .input-area {
+      border-top: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      flex-shrink: 0;
+    }
+
+    .input-area textarea {
+      flex: 1;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      resize: none;
+      outline: none;
+      min-height: 42px;
+      max-height: 120px;
+      line-height: 1.5;
+      transition: border-color 0.15s;
+    }
+
+    .input-area textarea:focus { border-color: var(--muted); }
+    .input-area textarea::placeholder { color: var(--muted); }
+
+    button {
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--subtext);
+      padding: 0 16px;
+      height: 42px;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    button:hover { background: var(--surface); color: var(--text); border-color: var(--muted); }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    button.primary {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    button.primary:hover { background: #3d3070; }
+
+    button.danger {
+      background: var(--red-dim);
+      color: var(--red);
+      border-color: var(--red);
+    }
+
+    /* ── Spinner ── */
+    .typing {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 10px;
+      width: fit-content;
+    }
+
+    .typing span {
+      width: 5px; height: 5px;
+      background: var(--muted);
+      border-radius: 50%;
+      animation: blink 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: 0.2s; }
+    .typing span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes blink {
+      0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
+      40% { opacity: 1; transform: scale(1); }
+    }
+
+    /* ── Empty state ── */
+    .empty {
+      margin: auto;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .empty-icon {
+      width: 48px; height: 48px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+
+    .empty h2 { font-size: 15px; font-weight: 500; color: var(--text); }
+    .empty p  { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+    .suggestions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      width: 100%;
+      max-width: 360px;
+    }
+
+    .suggestion {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--subtext);
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .suggestion:hover { border-color: var(--accent); color: var(--accent); }
+  </style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="logo">
+      <span>RAG Assistant</span>
+      Code Generation
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">API</div>
+      <input
+        id="api-url"
+        value="http://127.0.0.1:8000"
+        style="
+          font-family: var(--mono); font-size: 11px;
+          background: var(--surface); color: var(--subtext);
+          border: 1px solid var(--border); border-radius: 6px;
+          padding: 7px 10px; outline: none; width: 100%;
+        "
+      />
+    </div>
+
+    <div class="api-status">
+      <div class="dot" id="status-dot"></div>
+      <span id="status-text">not connected</span>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <header class="header">
+      <span class="header-title"><strong>session</strong> / chat</span>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button onclick="clearChat()" style="height:32px;padding:0 12px;font-size:11px;">clear</button>
+      </div>
+    </header>
+
+    <div class="messages" id="messages">
+      <div class="empty" id="empty-state">
+        <div class="empty-icon">⌨</div>
+        <h2>RAG Code Assistant</h2>
+        <p>powered by HumanEval + ChromaDB</p>
+        <div class="suggestions">
+          <button class="suggestion" onclick="fillPrompt('Write a function to check if a number is prime')">write a function to check if a number is prime</button>
+          <button class="suggestion" onclick="fillPrompt('Explain how binary search works')">explain how binary search works</button>
+          <button class="suggestion" onclick="fillPrompt('Write a function to reverse a linked list')">write a function to reverse a linked list</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Teach box -->
+    <div class="teach-box" id="teach-box">
+      <p>// unknown knowledge — teach me the correct solution:</p>
+      <textarea id="teach-input" placeholder="def your_solution(args):&#10;    # paste your implementation here"></textarea>
+      <div class="teach-actions">
+        <button class="primary" onclick="submitTeach()">store + generate</button>
+        <button class="danger"  onclick="skipTeach()">skip</button>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="input-area">
+      <textarea
+        id="prompt-input"
+        placeholder="Ask me to write or explain Python code..."
+        rows="1"
+        onkeydown="handleKey(event)"
+        oninput="autoResize(this)"
+      ></textarea>
+      <button class="primary" id="send-btn" onclick="sendMessage()">send →</button>
+    </div>
+  </main>
+
+</div>
+
+<script>
+  const messagesEl  = document.getElementById('messages');
+  const promptInput = document.getElementById('prompt-input');
+  const sendBtn     = document.getElementById('send-btn');
+  const teachBox    = document.getElementById('teach-box');
+  const teachInput  = document.getElementById('teach-input');
+  const emptyState  = document.getElementById('empty-state');
+  const statusDot   = document.getElementById('status-dot');
+  const statusText  = document.getElementById('status-text');
+
+  let lastPrompt = '';
+  let hasMessages = false;
+
+  // ── API health check ──
+  async function checkStatus() {
+    const base = document.getElementById('api-url').value.trim().replace(/\/$/, '');
+    try {
+      await fetch(`${base}/docs`, { signal: AbortSignal.timeout(2000) });
+      statusDot.className = 'dot on';
+      statusText.textContent = 'connected';
+    } catch {
+      statusDot.className = 'dot';
+      statusText.textContent = 'not connected';
+    }
+  }
+  checkStatus();
+  setInterval(checkStatus, 5000);
+
+  // ── Helpers ──
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  }
+
+  function fillPrompt(text) {
+    promptInput.value = text;
+    promptInput.focus();
+    autoResize(promptInput);
+  }
+
+  function clearChat() {
+    messagesEl.innerHTML = '';
+    messagesEl.appendChild(emptyState);
+    emptyState.style.display = 'flex';
+    teachBox.style.display = 'none';
+    lastPrompt = '';
+    hasMessages = false;
+  }
+
+  function addMessage(role, text, isCode) {
+    if (!hasMessages) {
+      emptyState.style.display = 'none';
+      hasMessages = true;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = `msg ${role}`;
+
+    const meta = document.createElement('div');
+    meta.className = 'msg-meta';
+    meta.textContent = role === 'user' ? 'you' : 'assistant';
+
+    const bubble = document.createElement('div');
+    bubble.className = isCode ? 'bubble code' : 'bubble';
+    bubble.textContent = text;
+
+    wrap.appendChild(meta);
+    wrap.appendChild(bubble);
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function addTyping() {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg assistant';
+    wrap.id = 'typing-indicator';
+    const meta = document.createElement('div');
+    meta.className = 'msg-meta';
+    meta.textContent = 'assistant';
+    const typing = document.createElement('div');
+    typing.className = 'typing';
+    typing.innerHTML = '<span></span><span></span><span></span>';
+    wrap.appendChild(meta);
+    wrap.appendChild(typing);
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function removeTyping() {
+    const el = document.getElementById('typing-indicator');
+    if (el) el.remove();
+  }
+
+  function isCodeResponse(text) {
+    return text.trimStart().startsWith('def ') ||
+           text.trimStart().startsWith('class ') ||
+           text.includes('\n    ');
+  }
+
+  // ── API call ──
+  async function query(prompt, knowledge) {
+    const base = document.getElementById('api-url').value.trim().replace(/\/$/, '');
+    const body = { prompt };
+    if (knowledge) body.knowledge = knowledge;
+
+    const res = await fetch(`${base}/query`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  // ── Send ──
+  async function sendMessage() {
+    const prompt = promptInput.value.trim();
+    if (!prompt || sendBtn.disabled) return;
+
+    lastPrompt = prompt;
+    promptInput.value = '';
+    promptInput.style.height = 'auto';
+    teachBox.style.display = 'none';
+
+    addMessage('user', prompt, false);
+    addTyping();
+    sendBtn.disabled = true;
+
+    try {
+      const data = await query(prompt);
+      removeTyping();
+
+      if (data.needs_teaching) {
+        addMessage('assistant', data.response, false);
+        teachBox.style.display = 'flex';
+        teachInput.value = '';
+        teachInput.focus();
+      } else {
+        addMessage('assistant', data.response, isCodeResponse(data.response));
+      }
+    } catch (e) {
+      removeTyping();
+      addMessage('assistant', `Error: ${e.message}\n\nIs the API running at ${document.getElementById('api-url').value}?`, false);
+    }
+
+    sendBtn.disabled = false;
+    promptInput.focus();
+  }
+
+  // ── Teach ──
+  async function submitTeach() {
+    const knowledge = teachInput.value.trim();
+    if (!knowledge) return;
+
+    teachBox.style.display = 'none';
+    addMessage('user', `[teaching solution]:\n${knowledge}`, true);
+    addTyping();
+    sendBtn.disabled = true;
+
+    try {
+      const data = await query(lastPrompt, knowledge);
+      removeTyping();
+      addMessage('assistant', data.response, isCodeResponse(data.response));
+    } catch (e) {
+      removeTyping();
+      addMessage('assistant', `Error: ${e.message}`, false);
+    }
+
+    sendBtn.disabled = false;
+  }
+
+  function skipTeach() {
+    teachBox.style.display = 'none';
+    addMessage('assistant', 'Skipped. Feel free to ask something else.', false);
+  }
+</script>
+
+</body>
+</html>

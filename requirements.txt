@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+langgraph
+langchain
+langchain-openai
+langchain-chroma
+langchain-community
+sentence-transformers
+python-dotenv
+datasets
